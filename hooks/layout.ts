@@ -4,6 +4,7 @@ import type {
   Breakdown,
   Check,
   ChangedFile,
+  CodeMode,
   Extensions,
   FileChange,
   Limit,
@@ -28,6 +29,7 @@ import {
   shortModel,
   toggleLine,
   type Line,
+  type Part,
 } from './text'
 import { contextBar, contextDetailRows } from './view-context'
 import { fileRows } from './view-files'
@@ -58,11 +60,15 @@ export type PaneData = {
   expanded: string[]
   mcpOff: string[]
   selectedRow: string | null
+  // Null where Code Mode cannot run: the switch is left out.
+  codeMode: CodeMode | null
   now: number
   width: number
 }
 
 export const MIN_WIDTH = 34
+// The pane's press key for the Code Mode switch.
+export const CODE_MODE_PRESS = 'codemode'
 const LABEL_WIDTH = 9
 const PCT_WIDTH = 4
 const MIN_BAR_CELLS = 6
@@ -85,30 +91,45 @@ function titleRow(title: string, right: string, width: number, rightTone: 'accen
   }
 }
 
-// The mod's version, centred: tells at a glance which copy is loaded.
-function versionRow(version: string | null, width: number): Line {
-  const text = fit(version === null ? 'session-sidebar' : `session-sidebar v${version}`, width)
-  const pad = Math.floor((width - charCount(text)) / 2)
-  return { left: [{ text: `${' '.repeat(pad)}${text}`, tone: 'dim' }] }
+// The mod's version, centred on the card (tells at a glance which copy is
+// loaded), with the session's state on the right.
+function versionRow(version: string | null, isRunning: boolean, width: number): Line {
+  const status = isRunning ? 'ativo' : 'ocioso'
+  const room = width - status.length - 1
+  const text = fit(version === null ? 'session-sidebar' : `session-sidebar v${version}`, room)
+  const pad = Math.max(0, Math.min(Math.floor((width - charCount(text)) / 2), room - charCount(text)))
+  return {
+    left: [{ text: `${' '.repeat(pad)}${text}`, tone: 'dim' }],
+    right: [{ text: status, tone: isRunning ? 'success' : 'dim' }],
+  }
+}
+
+// The Code Mode switch: what it asks for, ↻ while the session still runs the
+// other way (a restart applies it), dim when the organization locks it.
+function codeModeParts(mode: CodeMode): Part[] {
+  const isPending = mode.isOn !== mode.isRunning
+  const text = `${mode.isOn ? '[x]' : '[ ]'} Code mode${isPending ? ' ↻' : ''}`
+  return [{ text, tone: mode.isLocked ? 'dim' : isPending ? 'warning' : 'plain' }]
 }
 
 function headerRows(data: PaneData, width: number): Line[] {
   const model = data.model === null ? 'modelo indisponível' : `● ${shortModel(data.model)}`
-  const status = data.isRunning ? 'ativo' : 'ocioso'
   const folder = baseName(data.cwd) || 'projeto'
+  const toggle = data.codeMode === null ? [] : codeModeParts(data.codeMode)
+  const toggleWidth = toggle.reduce((sum, part) => sum + charCount(part.text), 0)
   // The model keeps its room first; the reasoning level fits what is left.
-  const room = width - status.length - 1
+  const room = toggleWidth === 0 ? width : width - toggleWidth - 1
   const modelText = fit(model, room)
   const effort = data.effort === null || data.model === null ? '' : ` · ${effortLabel(data.effort)}`
   const effortText = fit(effort, room - charCount(modelText))
   return [
-    versionRow(data.version, width),
+    versionRow(data.version, data.isRunning, width),
     {
       left: [
         { text: modelText, tone: 'accent' },
         ...(effortText === '' ? [] : [{ text: effortText, tone: 'strong' as const }]),
       ],
-      right: [{ text: status, tone: data.isRunning ? 'success' : 'dim' }],
+      ...(toggle.length === 0 ? {} : { right: toggle, rightPress: CODE_MODE_PRESS }),
     },
     dimLine(fit(`${folder} · ⎇ ${data.branch ?? 'sem git'}`, width), width),
   ]

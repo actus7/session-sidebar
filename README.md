@@ -10,7 +10,7 @@ and changed files. Collapse it and a one-line status bar takes its place above t
 
 | Card | Shows |
 |---|---|
-| **Header** | model with its reasoning level, running/idle, folder and git branch |
+| **Header** | running/idle, model with its reasoning level, a **Code mode** switch (terminal only), folder and git branch |
 | **LIMITES** (limits) | 5-hour and weekly limits with reset times, and the **context** fill as one coloured bar. *Ver mais* opens the breakdown by category |
 | **MCPs** | each MCP server with its tool count and the context its tool schemas take; click one to switch it off (its calls are refused at once, the next session holds it back) or back on |
 | **PLUGINS E SKILLS** | enabled plugins and skills, ordered by what you used last, then the disabled plugins; click one to disable or enable it (through `claude plugin`, from the next session) |
@@ -24,6 +24,14 @@ and changed files. Collapse it and a one-line status bar takes its place above t
 - **▶ Recolher** hides the sidebar. A status bar with `contexto`, `custo` and `limite` pills (with the
   growth since your last prompt) and a **◀ Sidebar** button appears above the prompt.
 - `/sidebar` toggles it from the prompt.
+- **Code mode** shows whether the session runs Claude Code's experimental Code Mode and switches it. The
+  engine reads it only at launch, and mods may not change settings, so the switch sets it for a restart:
+  `/restart` keeps the conversation where Claude Code offers it (macOS and Linux, rolling out); elsewhere
+  the session ends and the sidebar copies the line that relaunches with it
+  (`$env:CLAUDE_CODE_EXPERIMENTAL_CODE_MODE="1"; claude --resume <id>` in PowerShell). `↻` marks a switch
+  waiting for that restart. A conversation started in Code Mode resumes only with it on, so turning it off
+  offers a new session. To keep it on for every session, set `env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` to
+  `"1"` in your `settings.json` yourself.
 - Everything is live: a `/model` switch, a compaction, a `cd`, a branch change or a settings change
   redraws the sidebar at once, without waiting for the next turn.
 
@@ -39,6 +47,12 @@ Answer `y` to add the marketplace, then choose a scope. From a shell:
 
 ```
 claude plugin install session-sidebar --marketplace actus7/session-sidebar
+```
+
+To update an installed copy to the latest version:
+
+```
+claude plugin update session-sidebar@session-sidebar
 ```
 
 In the desktop app, where `/plugin` does not run: click **+** next to the prompt box, then
@@ -59,6 +73,9 @@ In the desktop app, where `/plugin` does not run: click **+** next to the prompt
 - Keeps, per session, only what it draws. Across sessions it stores a small count of which skills and
   plugins you used, to sort them.
 - Makes **no network requests** and writes no files.
+- Only when you click **Code mode**: sets `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` in this session's
+  environment, copies the relaunch line with your system's clipboard tool (`clip`, `pbcopy`, `wl-copy`,
+  `xclip` or `xsel`) and, after you confirm, runs `/restart` or `/exit`.
 - Only with **Retomar ao resetar** on (it starts off): after a turn stops on a rate limit, sends
   `continue` to the session a little past the window's reset, at most as many times as the resets
   left (2; **Redefinir** refills them). A prompt you type meanwhile cancels the pending one.

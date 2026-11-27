@@ -57,7 +57,13 @@ export function renderPane(
       ) : (
         <Box flexDirection="row">{line.left.map(part)}</Box>
       )}
-      <Box flexDirection="row">{(line.right ?? []).map(part)}</Box>
+      {line.rightPress !== undefined ? (
+        <Button key={`press-${line.rightPress}`} plain onPress={() => onPress(line.rightPress ?? '')}>
+          {(line.right ?? []).map(part)}
+        </Button>
+      ) : (
+        <Box flexDirection="row">{(line.right ?? []).map(part)}</Box>
+      )}
     </Box>
   )
 

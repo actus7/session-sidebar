@@ -54,6 +54,10 @@ export type Extensions = { plugins: PluginInfo[]; userSkills: string[] }
 export type CheckKind = 'testes' | 'type-check' | 'lint' | 'build'
 export type Check = { kind: CheckKind; status: 'running' | 'passed' | 'failed'; at: number }
 
+// Code Mode: `isOn` what the switch asks for, `isRunning` what this session
+// runs with, `isLocked` managed settings turning it off.
+export type CodeMode = { isOn: boolean; isRunning: boolean; isLocked: boolean }
+
 declare module 'claude-code' {
   interface PluginState {
     'session-sidebar': {
@@ -85,6 +89,7 @@ declare module 'claude-code' {
       mcpOff: string[]
       selectedRow: string | null
       pluginsOffNow: string[]
+      codeMode: CodeMode | null
     }
   }
 }

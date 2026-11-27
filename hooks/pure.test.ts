@@ -10,6 +10,7 @@ import { fit, middleElide, toPlain, type Line } from './text'
 import { agentRows, definitionRows } from './view-agents'
 import { extensionRows, wrapNames } from './view-extensions'
 import { parseDisabled } from './plugins'
+import { CODE_MODE_ENV, isOnValue, launchCommand, restartPlan } from './code-mode'
 import { byRecentUse, EMPTY_LOG, recordUse, useOfPrompt, useOfToolCall } from './usage'
 
 const NOW = Date.parse('2026-10-30T10:00:00Z')
@@ -237,4 +238,35 @@ test('plugins: a disabled one lists after the enabled, a pressed one opens its s
   expect(plain.some(row => row.includes('[Ligar]'))).toBe(true)
   expect(rows.find(row => row.press === 'plugin:ecc')).toBeDefined()
   expect(rows.find(row => row.press === 'plugin:session-sidebar')).toBeUndefined()
+})
+
+test('the flag reads as on for the truthy spellings only', () => {
+  expect(['1', 'true', 'YES', ' on '].every(isOnValue)).toBe(true)
+  expect(['0', 'false', '', 'off'].some(isOnValue)).toBe(false)
+  expect(isOnValue(undefined)).toBe(false)
+  expect(isOnValue(1)).toBe(false)
+})
+
+test('the relaunch line sets the flag in the shell: on resumes this conversation, off starts a new one', () => {
+  expect(launchCommand('powershell', true, 'abc')).toBe(`$env:${CODE_MODE_ENV}="1"; claude --resume abc`)
+  expect(launchCommand('posix', true, 'abc')).toBe(`${CODE_MODE_ENV}=1 claude --resume abc`)
+  expect(launchCommand('powershell', false, 'abc')).toBe(`$env:${CODE_MODE_ENV}="0"; claude`)
+  expect(launchCommand('posix', false, 'abc')).toBe(`${CODE_MODE_ENV}=0 claude`)
+})
+
+test('turning Code Mode on restarts in place where /restart exists, else ends and hands over the relaunch line', () => {
+  const inPlace = restartPlan(true, true, 'LINE', false)
+  expect(inPlace.command).toBe('restart')
+  expect(inPlace.note).toBeUndefined()
+  const copied = restartPlan(true, false, 'LINE', true)
+  expect(copied.command).toBe('exit')
+  expect(copied.question).toContain('copiado')
+  expect(copied.question).toContain('LINE')
+  expect(restartPlan(true, false, 'LINE', false).question).not.toContain('copiado')
+})
+
+test('turning Code Mode off always ends the session: its conversation cannot resume without it', () => {
+  const plan = restartPlan(false, true, 'LINE', true)
+  expect(plan.command).toBe('exit')
+  expect(plan.question).toContain('LINE')
 })

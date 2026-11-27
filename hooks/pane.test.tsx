@@ -119,6 +119,7 @@ const SEEDED: PaneData = {
   expanded: [],
   mcpOff: [],
   selectedRow: null,
+  codeMode: null,
   now: NOW,
   width: WIDTH,
 }
@@ -151,7 +152,7 @@ function engine(on: On, git: { status: string; numstat: string }, model: () => s
     return { value: ok('feat/sidebar\n') }
   })
   on('fs.read', () => ({ value: 'one\ntwo\n' }))
-  on('agent.list', () => ({ value: [{ id: 'a1', type: 'Explore', description: 'Find the auth flow', status: 'running' }] }))
+  on('agent.list', () => ({ value: [{ id: 'a1', type: 'Explore', description: 'Find the auth flow', status: 'running' }] as never }))
   on('env.get', () => ({ value: undefined }))
   on('config.list', () => ({ value: config as never }))
   const stored = new Map<string, unknown>(Object.entries(seed))
@@ -198,7 +199,7 @@ test('the cards render at 44 columns: borders close, every row fits, and the ren
   expect(rendered.some(row => row.includes('■') && row.includes('Mensagens'))).toBe(true)
   expect(rendered.some(row => row.includes('auto-compact em 167k'))).toBe(true)
   expect(rendered.some(row => row.includes('EXECUTANDO'))).toBe(true)
-  expect(rendered[1]).toMatch(/^│ {6,}session-sidebar v0\.1\.1 {6,}│$/)
+  expect(rendered[1]).toMatch(/^│ {6,}session-sidebar v0\.1\.1 +ativo │$/)
   expect(rendered.some(row => row.includes('▾ PLUGINS E SKILLS') && row.includes('222 skills'))).toBe(true)
   const pluginsAt = (name: string) => rendered.findIndex(row => row.startsWith(`│ ${name} `))
   expect(pluginsAt('ponytail')).toBeLessThan(pluginsAt('ecc'))
@@ -350,11 +351,22 @@ test('with the model-switch event swallowed, the next main turn still shows the 
 
 test('the header shows the reasoning level beside the model, and drops it when unknown', () => {
   const header = (data: PaneData) => cardsToPlain(buildCards(data), WIDTH)[2] ?? ''
-  expect(header(SEEDED)).toMatch(/^│ ● opus-4-7 · alto +ativo │$/)
+  expect(header(SEEDED)).toMatch(/^│ ● opus-4-7 · alto +│$/)
   expect(header({ ...SEEDED, effort: 'xhigh' })).toContain('● opus-4-7 · extra alto')
-  expect(header({ ...SEEDED, effort: null })).toMatch(/^│ ● opus-4-7 +ativo │$/)
+  expect(header({ ...SEEDED, effort: null })).toMatch(/^│ ● opus-4-7 +│$/)
   const narrow = cardsToPlain(buildCards({ ...SEEDED, model: 'claude-some-very-long-model-name', width: 34 }), 34)
   expect(narrow.filter(row => row.length > 0).every(row => row.length === 34)).toBe(true)
+})
+
+test('the Code Mode switch sits right under ativo/ocioso, marks a pending restart and fits a narrow pane', () => {
+  const header = (data: PaneData, width = WIDTH) => cardsToPlain(buildCards(data), width)[2] ?? ''
+  const mode = { isOn: true, isRunning: true, isLocked: false }
+  expect(header({ ...SEEDED, codeMode: mode })).toMatch(/^│ ● opus-4-7 · alto +\[x\] Code mode │$/)
+  expect(header({ ...SEEDED, codeMode: { ...mode, isRunning: false } })).toMatch(/\[x\] Code mode ↻ │$/)
+  expect(header({ ...SEEDED, codeMode: { ...mode, isOn: false, isRunning: false } })).toMatch(/\[ \] Code mode │$/)
+  const narrow = cardsToPlain(buildCards({ ...SEEDED, codeMode: { ...mode, isRunning: false }, width: 34 }), 34)
+  expect(narrow.filter(row => row.length > 0).every(row => row.length === 34)).toBe(true)
+  expect(narrow[2]).toContain('Code mode ↻')
 })
 
 test('a main-loop request sets the level; a subagent request does not', async ($, on) => {
@@ -419,7 +431,7 @@ test('auto-resume: on, a rate-limit stop sends "continue" after the reset and sp
   expect(waits).toEqual([134 * 60_000 + 30_000])
   // The timer's work settles over a few engine calls; wait for its last write.
   for (let tries = 0; tries < 100 && (await ui.find({ type: 'Text', text: /Resets disponíveis: 1/ })) === undefined; tries += 1) {
-    await $.session.cwd()
+    await Promise.resolve()
   }
   expect(sent).toEqual(['continue'])
   expect((await ui.find({ type: 'Text', text: /Resets disponíveis: 1/ }))?.text).toBeDefined()
