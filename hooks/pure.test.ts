@@ -10,7 +10,7 @@ import { fit, middleElide, toPlain, type Line } from './text'
 import { agentRows, definitionRows } from './view-agents'
 import { extensionRows, wrapNames } from './view-extensions'
 import { parseDisabled } from './plugins'
-import { CODE_MODE_ENV, isOnValue, launchCommand, restartPlan } from './code-mode'
+import { CODE_MODE_ENV, isOnValue, isProxyUrl, launchCommand, restartPlan } from './code-mode'
 import { byRecentUse, EMPTY_LOG, recordUse, useOfPrompt, useOfToolCall } from './usage'
 
 const NOW = Date.parse('2026-10-30T10:00:00Z')
@@ -263,6 +263,15 @@ test('turning Code Mode on restarts in place where /restart exists, else ends an
   expect(copied.question).toContain('copiado')
   expect(copied.question).toContain('LINE')
   expect(restartPlan(true, false, 'LINE', false).question).not.toContain('copiado')
+})
+
+test('Code Mode counts as blocked by any API base URL that is not api.anthropic.com', () => {
+  expect(isProxyUrl(undefined)).toBe(false)
+  expect(isProxyUrl('')).toBe(false)
+  expect(isProxyUrl('https://api.anthropic.com')).toBe(false)
+  expect(isProxyUrl('http://127.0.0.1:8790')).toBe(true)
+  expect(isProxyUrl('https://gateway.example.com')).toBe(true)
+  expect(isProxyUrl('not a url')).toBe(true)
 })
 
 test('turning Code Mode off always ends the session: its conversation cannot resume without it', () => {

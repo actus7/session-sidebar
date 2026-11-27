@@ -55,8 +55,9 @@ export type CheckKind = 'testes' | 'type-check' | 'lint' | 'build'
 export type Check = { kind: CheckKind; status: 'running' | 'passed' | 'failed'; at: number }
 
 // Code Mode: `isOn` what the switch asks for, `isRunning` what this session
-// runs with, `isLocked` managed settings turning it off.
-export type CodeMode = { isOn: boolean; isRunning: boolean; isLocked: boolean }
+// runs with, `blockedBy` what keeps the engine from running it: managed
+// settings turning it off, or an API base URL other than Anthropic's.
+export type CodeMode = { isOn: boolean; isRunning: boolean; blockedBy: 'admin' | 'proxy' | null }
 
 declare module 'claude-code' {
   interface PluginState {

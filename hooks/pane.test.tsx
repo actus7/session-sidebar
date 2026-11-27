@@ -360,13 +360,17 @@ test('the header shows the reasoning level beside the model, and drops it when u
 
 test('the Code Mode switch sits right under ativo/ocioso, marks a pending restart and fits a narrow pane', () => {
   const header = (data: PaneData, width = WIDTH) => cardsToPlain(buildCards(data), width)[2] ?? ''
-  const mode = { isOn: true, isRunning: true, isLocked: false }
+  const mode = { isOn: true, isRunning: true, blockedBy: null }
   expect(header({ ...SEEDED, codeMode: mode })).toMatch(/^│ ● opus-4-7 · alto +\[x\] Code mode │$/)
   expect(header({ ...SEEDED, codeMode: { ...mode, isRunning: false } })).toMatch(/\[x\] Code mode ↻ │$/)
   expect(header({ ...SEEDED, codeMode: { ...mode, isOn: false, isRunning: false } })).toMatch(/\[ \] Code mode │$/)
+  expect(header({ ...SEEDED, codeMode: { isOn: false, isRunning: false, blockedBy: 'proxy' } })).toMatch(/\[-\] Code mode \(proxy\) │$/)
   const narrow = cardsToPlain(buildCards({ ...SEEDED, codeMode: { ...mode, isRunning: false }, width: 34 }), 34)
   expect(narrow.filter(row => row.length > 0).every(row => row.length === 34)).toBe(true)
   expect(narrow[2]).toContain('Code mode ↻')
+  const narrowProxy = cardsToPlain(buildCards({ ...SEEDED, codeMode: { isOn: false, isRunning: false, blockedBy: 'proxy' }, width: 34 }), 34)
+  expect(narrowProxy.filter(row => row.length > 0).every(row => row.length === 34)).toBe(true)
+  expect(narrowProxy.join('\n')).toContain('Code mode (proxy)')
 })
 
 test('a main-loop request sets the level; a subagent request does not', async ($, on) => {

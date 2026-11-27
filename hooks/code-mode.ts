@@ -11,6 +11,7 @@ import type { CodeMode } from '../types'
 export const CODE_MODE_ENV = 'CLAUDE_CODE_EXPERIMENTAL_CODE_MODE'
 // The tool Code Mode gives the model: present only while the session runs in it.
 const REPL_TOOL = 'REPL'
+const ANTHROPIC_API_HOST = 'api.anthropic.com'
 const RESTART_COMMAND = 'restart'
 const EXIT_COMMAND = 'exit'
 const TRUTHY = ['1', 'true', 'yes', 'on']
@@ -88,10 +89,26 @@ async function copyText($: EngineInterface, text: string, shell: Shell): Promise
 export async function readCodeMode($: EngineInterface): Promise<CodeMode | null> {
   const surfaces = await $.session.surfaces()
   if (!surfaces.includes('terminal')) return null
-  const [policy, tools] = await Promise.all([$.settings.read({ source: 'policy' }), $.tool.list()])
+  const [policy, tools, baseUrl] = await Promise.all([
+    $.settings.read({ source: 'policy' }),
+    $.tool.list(),
+    $.env.get('ANTHROPIC_BASE_URL'),
+  ])
   const locked = envValue(policy)
   const isRunning = tools.some(tool => tool.name === REPL_TOOL)
-  return { isOn: isRunning, isRunning, isLocked: locked !== undefined && !isOnValue(locked) }
+  const blockedBy = locked !== undefined && !isOnValue(locked) ? 'admin' : isProxyUrl(baseUrl) ? 'proxy' : null
+  return { isOn: isRunning, isRunning, blockedBy }
+}
+
+// The engine (2.1.332) refuses Code Mode for any API base URL whose host is
+// not api.anthropic.com (reason "provider"), so a proxy rules it out.
+export function isProxyUrl(url: string | undefined): boolean {
+  if (url === undefined || url.trim() === '') return false
+  try {
+    return new URL(url).host !== ANTHROPIC_API_HOST
+  } catch {
+    return true
+  }
 }
 
 // Sets the flag in this process's env, the one `/restart` relaunches with;

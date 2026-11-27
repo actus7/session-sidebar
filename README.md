@@ -31,7 +31,9 @@ and changed files. Collapse it and a one-line status bar takes its place above t
   (`$env:CLAUDE_CODE_EXPERIMENTAL_CODE_MODE="1"; claude --resume <id>` in PowerShell). `↻` marks a switch
   waiting for that restart. A conversation started in Code Mode resumes only with it on, so turning it off
   offers a new session. To keep it on for every session, set `env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` to
-  `"1"` in your `settings.json` yourself.
+  `"1"` in your `settings.json` yourself. Claude Code runs Code Mode only against `api.anthropic.com`:
+  with `ANTHROPIC_BASE_URL` pointing anywhere else (a local proxy, a gateway) the switch shows
+  `[-] Code mode (proxy)` and does nothing, since no restart would turn it on.
 - Everything is live: a `/model` switch, a compaction, a `cd`, a branch change or a settings change
   redraws the sidebar at once, without waiting for the next turn.
 

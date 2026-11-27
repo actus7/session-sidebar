@@ -177,8 +177,14 @@ async function refreshCodeMode($: EngineInterface): Promise<void> {
 async function switchCodeMode($: EngineInterface): Promise<void> {
   const mode = await read($, codeMode)
   if (mode === null) return
-  if (mode.isLocked) {
+  if (mode.blockedBy === 'admin') {
     $.ui.log('session-sidebar: Code Mode está desligado pelas configurações da organização.')
+    return
+  }
+  if (mode.blockedBy === 'proxy') {
+    $.ui.log(
+      'session-sidebar: Code Mode indisponível: o Claude Code só o liga com a API em api.anthropic.com, e ANTHROPIC_BASE_URL aponta para um proxy.',
+    )
     return
   }
   const isOn = !mode.isOn

@@ -105,11 +105,13 @@ function versionRow(version: string | null, isRunning: boolean, width: number): 
 }
 
 // The Code Mode switch: what it asks for, ↻ while the session still runs the
-// other way (a restart applies it), dim when the organization locks it.
+// other way (a restart applies it), dim when the organization locks it, and
+// marked (proxy) when the API base URL keeps the engine from running it.
 function codeModeParts(mode: CodeMode): Part[] {
+  if (mode.blockedBy === 'proxy') return [{ text: '[-] Code mode (proxy)', tone: 'dim' }]
   const isPending = mode.isOn !== mode.isRunning
   const text = `${mode.isOn ? '[x]' : '[ ]'} Code mode${isPending ? ' ↻' : ''}`
-  return [{ text, tone: mode.isLocked ? 'dim' : isPending ? 'warning' : 'plain' }]
+  return [{ text, tone: mode.blockedBy === 'admin' ? 'dim' : isPending ? 'warning' : 'plain' }]
 }
 
 function headerRows(data: PaneData, width: number): Line[] {
