@@ -6,6 +6,7 @@ import { applyCheck, classifyCommand } from './checks'
 import { readBranch, readChangedFiles } from './git'
 import { buildCards, CODE_MODE_PRESS } from './layout'
 import { offerRestart, readCodeMode, setSessionCodeMode } from './code-mode'
+import { asCompactPct, COMPACT_KEY, COMPACT_PRESS, nextCompactPct } from './compact'
 import { asNames, isOffServer, MCP_OFF_KEY, offServerOfTool, switchServer } from './mcp-switch'
 import { readExtensions, readPluginAgents } from './plugins'
 import { renderPane } from './pane'
@@ -63,6 +64,8 @@ const selectedRow = atom({ plugin: 'session-sidebar', key: 'selectedRow' } as co
 const pluginsOffNow = atom({ plugin: 'session-sidebar', key: 'pluginsOffNow' } as const, [])
 // Code Mode: the switch and the session's state, null where it cannot run.
 const codeMode = atom({ plugin: 'session-sidebar', key: 'codeMode' } as const, null)
+// The auto-compact trigger in percent, null for the engine's own threshold.
+const compactPct = atom({ plugin: 'session-sidebar', key: 'compactPct' } as const, null)
 const LABEL_BACKGROUND = '#2d333b'
 const LABEL_COLOR = '#e6edf3'
 
@@ -197,11 +200,45 @@ async function switchCodeMode($: EngineInterface): Promise<void> {
   if (isOn !== mode.isRunning) await offerRestart($, isOn)
 }
 
+// A stored choice is set again in each session; with none, the pane shows
+// what the environment already holds.
+async function seedCompact($: EngineInterface): Promise<void> {
+  try {
+    const stored = await $.store.get(COMPACT_KEY)
+    if (stored === undefined) {
+      const current = asCompactPct(await $.env.get('CLAUDE_AUTOCOMPACT_PCT_OVERRIDE'))
+      await update($, compactPct, () => current)
+      return
+    }
+    await applyCompact($, asCompactPct(stored))
+  } catch (error) {
+    $.ui.log(`session-sidebar: auto-compact setting unavailable: ${String(error)}`)
+  }
+}
+
+async function applyCompact($: EngineInterface, pct: number | null): Promise<void> {
+  const set = await $.env.set('CLAUDE_AUTOCOMPACT_PCT_OVERRIDE', pct === null ? undefined : String(pct))
+  if (set.deny !== undefined) {
+    $.ui.log(`session-sidebar: auto-compact não alterado: ${set.deny}`)
+    return
+  }
+  await update($, compactPct, () => pct)
+}
+
+async function switchCompact($: EngineInterface): Promise<void> {
+  const next = nextCompactPct(await read($, compactPct))
+  await applyCompact($, next)
+  if ((await read($, compactPct)) !== next) return
+  await $.store.set(COMPACT_KEY, next)
+  await refreshBreakdown($)
+}
+
 // A row's press key is `<list>:<name>` to open its switch, `<list>-off:` / `<list>-on:` to flip it.
 async function pressRow($: EngineInterface, key: string): Promise<void> {
   const [action, ...rest] = key.split(':')
   const name = rest.join(':')
   if (action === CODE_MODE_PRESS) await switchCodeMode($)
+  else if (action === COMPACT_PRESS) await switchCompact($)
   else if (action === 'mcp' || action === 'plugin') await update($, selectedRow, current => (current === key ? null : key))
   else if (action === 'mcp-off' || action === 'mcp-on') await switchMcp($, name, action === 'mcp-off')
   else if (action === 'plugin-off' || action === 'plugin-on') await switchPlugin($, name, action === 'plugin-off')
@@ -437,6 +474,7 @@ export const register: Register = on => {
     await seedEffort($)
     await cancelResume($)
     await seedResume($)
+    await seedCompact($)
     const off = await readMcpOff($)
     await update($, mcpOff, () => off)
     await Promise.all([refreshSession($), refreshConfigured($), refreshVersion($), refreshCodeMode($)])
@@ -704,6 +742,7 @@ export const register: Register = on => {
       mcpOff: (await read($, mcpOff)) ?? [],
       selectedRow: await read($, selectedRow),
       codeMode: await read($, codeMode),
+      compactPct: await read($, compactPct),
       now: await $.clock.now(),
       width: e.props.bodyColumns,
     })

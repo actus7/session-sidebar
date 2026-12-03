@@ -3,6 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import { parseFrontmatter } from './frontmatter'
 import { formatReset, limitTone } from './limits'
 import { asFlag, asQuota, isLimitFull, RESUME_QUOTA, resumeAt } from './resume'
+import { asCompactPct, nextCompactPct } from './compact'
 import { mergeChanged, parseNumstatZ, parsePorcelainZ, sortByDirectory } from './git'
 import { isOffServer, offServerOfTool, switchServer, wireName } from './mcp-switch'
 import { mcpRows } from './view-mcps'
@@ -278,4 +279,21 @@ test('turning Code Mode off always ends the session: its conversation cannot res
   const plan = restartPlan(false, true, 'LINE', true)
   expect(plan.command).toBe('exit')
   expect(plan.question).toContain('LINE')
+})
+
+test('auto-compact: the switch cycles padrão → 50…90% → padrão; only 1–100 is a percentage', () => {
+  const seen: (number | null)[] = []
+  let pct: number | null = null
+  do {
+    pct = nextCompactPct(pct)
+    seen.push(pct)
+  } while (pct !== null)
+  expect(seen).toEqual([50, 60, 70, 80, 90, null])
+  expect(nextCompactPct(75)).toBe(80)
+  expect(nextCompactPct(95)).toBe(null)
+  expect(asCompactPct('80')).toBe(80)
+  expect(asCompactPct(80)).toBe(80)
+  expect(asCompactPct('0')).toBe(null)
+  expect(asCompactPct('150')).toBe(null)
+  expect(asCompactPct(undefined)).toBe(null)
 })

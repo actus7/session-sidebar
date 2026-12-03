@@ -13,6 +13,7 @@ import type {
 } from '../types'
 import { cardInnerWidth, type Card } from './cards'
 import { checkRows } from './checks'
+import { COMPACT_PRESS, compactLabel } from './compact'
 import { formatReset, limitLabel, limitTone } from './limits'
 import {
   barParts,
@@ -62,6 +63,8 @@ export type PaneData = {
   selectedRow: string | null
   // Null where Code Mode cannot run: the switch is left out.
   codeMode: CodeMode | null
+  // The auto-compact trigger in percent of the window; null is the engine's own.
+  compactPct: number | null
   now: number
   width: number
 }
@@ -257,6 +260,17 @@ function withMore(build: (isMore: boolean) => Card, isMore: boolean): Card {
     : { rows: [...short.rows, toggleLine('more')] }
 }
 
+// The auto-compact switch on the right of the limits card's "Ver mais" row,
+// or on a row of its own when the card has no such button.
+function withCompactSwitch(card: Card, pct: number | null): Card {
+  const right = [{ text: compactLabel(pct), tone: 'accent' as const }]
+  const last = card.rows[card.rows.length - 1]
+  if (last?.toggle !== undefined) {
+    return { ...card, rows: [...card.rows.slice(0, -1), { ...last, right, rightPress: COMPACT_PRESS }] }
+  }
+  return { ...card, rows: [...card.rows, { left: [], right, rightPress: COMPACT_PRESS }] }
+}
+
 const EXPANDED_MARK = '▾'
 const COLLAPSED_MARK = '▸'
 
@@ -287,8 +301,10 @@ export function buildCards(data: PaneData): Card[] {
   ]
   return [
     { rows: headerRows(data, width) },
-    ...sections.map(([id, build]) =>
-      toggleable(id, withMore(build, data.expanded.includes(id)), data.collapsed.includes(id), width),
-    ),
+    ...sections.map(([id, build]) => {
+      const card = withMore(build, data.expanded.includes(id))
+      const withSwitch = id === 'limits' ? withCompactSwitch(card, data.compactPct) : card
+      return toggleable(id, withSwitch, data.collapsed.includes(id), width)
+    }),
   ]
 }

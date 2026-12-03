@@ -120,6 +120,7 @@ const SEEDED: PaneData = {
   mcpOff: [],
   selectedRow: null,
   codeMode: null,
+  compactPct: null,
   now: NOW,
   width: WIDTH,
 }
@@ -371,6 +372,15 @@ test('the Code Mode switch sits right under ativo/ocioso, marks a pending restar
   const narrowProxy = cardsToPlain(buildCards({ ...SEEDED, codeMode: { isOn: false, isRunning: false, blockedBy: 'proxy' }, width: 34 }), 34)
   expect(narrowProxy.filter(row => row.length > 0).every(row => row.length === 34)).toBe(true)
   expect(narrowProxy.join('\n')).toContain('Code mode (proxy)')
+})
+
+test('the auto-compact switch sits right of the limits "Ver mais", and on its own row without one', () => {
+  const plain = cardsToPlain(buildCards({ ...SEEDED, compactPct: 80 }), WIDTH)
+  expect(plain.some(row => /Ver mais +\[Compactar em 80%\] │$/.test(row))).toBe(true)
+  const noBreakdown = cardsToPlain(buildCards({ ...SEEDED, breakdown: null }), WIDTH)
+  expect(noBreakdown.some(row => /^│ +\[Compactar: padrão\] │$/.test(row))).toBe(true)
+  const narrow = cardsToPlain(buildCards({ ...SEEDED, compactPct: 80, width: 34 }), 34)
+  expect(narrow.filter(row => row.length > 0).every(row => row.length === 34)).toBe(true)
 })
 
 test('a main-loop request sets the level; a subagent request does not', async ($, on) => {

@@ -91,6 +91,7 @@ declare module 'claude-code' {
       selectedRow: string | null
       pluginsOffNow: string[]
       codeMode: CodeMode | null
+      compactPct: number | null
     }
   }
 }
