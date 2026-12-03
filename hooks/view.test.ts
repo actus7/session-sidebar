@@ -52,6 +52,16 @@ test('context bar: every category of the engine gets its own colour, greys only 
   expect(colors.every(color => typeof color === 'string' && color.startsWith('#'))).toBe(true)
 })
 
+test('context bar: deferred tool schemas are not in the window, so they take no cells', () => {
+  const segments = [
+    { name: 'Messages', tokens: 300, color: '', kind: 'used' as const },
+    { name: 'MCP tools (deferred)', tokens: 400, color: '', kind: 'deferred' as const },
+    { name: 'Free space', tokens: 700, color: '', kind: 'free' as const },
+  ]
+  const parts = contextBar({ mcps: [], segments, maxTokens: 1000, autoCompactThreshold: null }, 10)
+  expect(parts.map(part => part.text)).toEqual(['███', '░░░░░░░'])
+})
+
 test('status bar pills: context, cost and limits in Brazilian decimals; unknown figures are left out', () => {
   const usage = { tokens: 214300, window: 1000000, percent: 21, usd: 2.04 }
   const limits = [

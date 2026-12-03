@@ -73,9 +73,11 @@ function barParts(segments: Segment[], cells: number[]): Part[] {
   })
 }
 
-// The whole breakdown as one segmented bar of `cells` columns.
+// The whole breakdown as one segmented bar of `cells` columns. Deferred rows
+// (tool schemas loaded on demand) are not in the window, so like /context's
+// grid the bar leaves them out; the legend still lists them.
 export function contextBar(breakdown: Breakdown, cells: number): Part[] {
-  const segments = orderSegments(breakdown.segments)
+  const segments = orderSegments(breakdown.segments).filter(segment => segment.kind !== 'deferred')
   return barParts(
     segments,
     segmentCells(
